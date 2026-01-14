@@ -1,0 +1,18 @@
+# Environment variables (contains secrets)
+.env
+
+# PostgreSQL data
+postgres_data/
+
+# Docker
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo

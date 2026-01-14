@@ -1,0 +1,74 @@
+x-redash-service: &redash-service
+  image: redash/redash:25.8.0
+  depends_on:
+    - postgres
+    - redis
+  env_file: .env
+  restart: always
+
+services:
+  server:
+    <<: *redash-service
+    command: sh -c "/app/bin/docker-entrypoint create_db && /app/bin/docker-entrypoint server"
+    ports:
+      - "5000:5000"
+    environment:
+      REDASH_WEB_WORKERS: 4
+
+  scheduler:
+    <<: *redash-service
+    command: scheduler
+    depends_on:
+      - server
+
+  scheduled_worker:
+    <<: *redash-service
+    command: worker
+    depends_on:
+      - server
+    environment:
+      QUEUES: "scheduled_queries,schemas"
+      WORKERS_COUNT: 1
+
+  adhoc_worker:
+    <<: *redash-service
+    command: worker
+    depends_on:
+      - server
+    environment:
+      QUEUES: "queries"
+      WORKERS_COUNT: 2
+
+  worker:
+    <<: *redash-service
+    command: worker
+    environment:
+      QUEUES: "periodic,emails,default"
+      WORKERS_COUNT: 1
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+
+  postgres:
+    # PostgreSQL v17に固定（自動アップグレード対応イメージ使用）
+    # v18へのアップグレードが必要な場合は公式ガイド参照:
+    # https://github.com/pgautoupgrade/docker-pgautoupgrade#one-shot-mode
+    image: pgautoupgrade/pgautoupgrade:17-alpine
+    env_file: .env
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  nginx:
+    image: redash/nginx:latest
+    ports:
+      - "80:80"
+    depends_on:
+      - server
+    links:
+      - server:redash
+    restart: always
+
+volumes:
+  postgres_data:
